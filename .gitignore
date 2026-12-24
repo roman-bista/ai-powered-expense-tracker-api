@@ -1,0 +1,17 @@
+# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+.env.*
+
+# Testing and linting
+.pytest_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
