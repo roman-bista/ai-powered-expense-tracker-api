@@ -1,8 +1,6 @@
 from fastapi import APIRouter
 
-router = APIRouter(
-    tags=["Transactions"]
-)
+router = APIRouter(tags=["Transactions"])
 
 
 @router.get("/")
