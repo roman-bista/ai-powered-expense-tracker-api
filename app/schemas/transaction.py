@@ -1,4 +1,3 @@
-
 """
 Transaction Schemas
 
@@ -11,8 +10,6 @@ Responsibilities:
 - Restrict transaction types to income or expense.
 - Reject unexpected fields from client requests.
 """
-
-
 
 from decimal import Decimal
 from typing import Literal
