@@ -1,36 +1,31 @@
 """
 Transaction Schemas
 
-This module defines Pydantic schemas for validating transaction
-data received through the Expense Tracker API.
+Defines Pydantic schemas for validating transaction data
+received through the Expense Tracker API.
 
 Responsibilities:
-- Validate transaction amounts.
-- Validate transaction descriptions.
+- Validate transaction creation requests.
+- Validate partial transaction update requests.
 - Restrict transaction types to income or expense.
-- Reject unexpected fields from client requests.
+- Reject unexpected fields and explicit null values in updates.
 """
 
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 
 class TransactionCreate(BaseModel):
-    """
-    Schema for creating a new transaction.
-
-    Validates the incoming request data before it reaches
-    the API endpoint and business logic.
-
-    Note:
-    - user_id is not accepted from the client.
-    - The backend obtains user identity from the verified JWT.
-    """
+    """Schema for creating a new transaction."""
 
     model_config = ConfigDict(extra="forbid")
-    # "When someone sends data to create a transaction, only accept the fields we have defined. Reject everything else."
 
     amount: Decimal = Field(
         gt=0,
@@ -43,6 +38,40 @@ class TransactionCreate(BaseModel):
         description="Description of the transaction.",
     )
 
-    type: Literal["income", "expense"] = Field(
-        description="Transaction type: income or expense.",
+    type: Literal["income", "expense"]
+
+
+class TransactionUpdate(BaseModel):
+    """Schema for partially updating an existing transaction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    amount: Decimal | None = Field(
+        default=None,
+        gt=0,
+        description="Updated transaction amount.",
     )
+
+    description: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=300,
+        description="Updated transaction description.",
+    )
+
+    type: Literal["income", "expense"] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_nulls(cls, data):
+        """Reject empty updates and explicit null values."""
+
+        if isinstance(data, dict):
+            if not data:
+                raise ValueError("At least one field must be provided.")
+
+            for field, value in data.items():
+                if value is None:
+                    raise ValueError(f"{field} cannot be null.")
+
+        return data
