@@ -19,7 +19,7 @@ from app.db.base import Base
 
 class Transaction(Base):
     """Represents a user's income or expense transaction."""
-    
+
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
