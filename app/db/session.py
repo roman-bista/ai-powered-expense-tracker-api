@@ -14,7 +14,7 @@ Responsibilities:
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import sessionmaker
 
 load_dotenv()
@@ -23,9 +23,13 @@ DB_PASSWORD = os.getenv("DB_PASSWORD")
 if not DB_PASSWORD:
     raise RuntimeError("DB_PASSWORD is not configured.")
 
-
-DATABASE_URL = (
-    f"postgresql+psycopg://expense_user:{DB_PASSWORD}@localhost:5434/expense_tracker"
+DATABASE_URL = URL.create(
+    drivername="postgresql+psycopg",
+    username="expense_user",
+    password=DB_PASSWORD,
+    host="localhost",
+    port=5434,
+    database="expense_tracker",
 )
 
 engine = create_engine(
