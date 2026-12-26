@@ -1,4 +1,3 @@
-
 """Tests for user registration schemas."""
 
 import pytest
@@ -35,6 +34,8 @@ def test_user_create_short_password():
             phone_number="9800000000",
             password="1234567",
         )
+
+
 """Step by step:
 1. Pytest enters pytest.raises(ValidationError).
 2. It executes UserCreate(...).
@@ -43,7 +44,6 @@ def test_user_create_short_password():
 5. Pydantic raises ValidationError.
 6. Pytest catches the expected exception.
 7. Test PASSED"""
-
 
 
 @pytest.mark.parametrize("phone_number", ["98000000", "98000000000"])
