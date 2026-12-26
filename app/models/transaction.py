@@ -10,11 +10,15 @@ Responsibilities:
 """
 
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, Enum, ForeignKey, Integer, Numeric, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class Transaction(Base):
@@ -23,26 +27,17 @@ class Transaction(Base):
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id"), nullable=False
     )
-
-    amount: Mapped[Decimal] = mapped_column(
-        Numeric(10, 2),
-        nullable=False,
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False)
+    type: Mapped[str] = mapped_column(
+        Enum("income", "expense", name="transaction_type"), nullable=False
     )
 
     __table_args__ = (
         CheckConstraint("amount > 0", name="check_transaction_amount_positive"),
     )
 
-    description: Mapped[str] = mapped_column(
-        String(300),
-        nullable=False,
-    )
-
-    type: Mapped[str] = mapped_column(
-        Enum("income", "expense", name="transaction_type"),
-        nullable=False,
-    )
+    user: Mapped["User"] = relationship(back_populates="transactions")
