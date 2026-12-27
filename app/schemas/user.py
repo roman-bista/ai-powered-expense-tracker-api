@@ -32,3 +32,10 @@ class UserRegistrationResponse(BaseModel):
 
     message: str
     user: UserResponse
+
+
+class UserLogin(BaseModel):
+    """Validate user login credentials."""
+
+    email: EmailStr
+    password: str
