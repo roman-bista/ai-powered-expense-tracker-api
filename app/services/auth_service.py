@@ -10,10 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
+from app.core.token import create_access_token
 from app.models.user import User
-from app.schemas.user import UserCreate
-
+from app.schemas.user import UserCreate, UserLogin
 
 def register_user(db: Session, user_data: UserCreate) -> User:
     """Register a new user."""
@@ -80,3 +80,27 @@ def register_user(db: Session, user_data: UserCreate) -> User:
 
     # Return the registered user object to the API endpoint.
     return new_user
+
+
+def login_user(db: Session, user_data: UserLogin) -> dict:
+    """Authenticate a user and generate an access token."""
+
+    # Find the user by email.
+    statement = select(User).where(User.email == user_data.email)
+    user = db.scalar(statement)
+
+    # Reject invalid email or password.
+    if not user or not verify_password(user_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Generate JWT access token for the authenticated user.
+    access_token = create_access_token(user.id)
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+    }
