@@ -5,10 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.user import (
+    TokenResponse,
     UserCreate,
     UserLogin,
     UserRegistrationResponse,
-    TokenResponse,
 )
 from app.services.auth_service import login_user, register_user
 
