@@ -15,6 +15,7 @@ from app.core.token import create_access_token
 from app.models.user import User
 from app.schemas.user import UserCreate, UserLogin
 
+
 def register_user(db: Session, user_data: UserCreate) -> User:
     """Register a new user."""
 
