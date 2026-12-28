@@ -1,3 +1,4 @@
+
 """
 Transaction Service
 
@@ -7,52 +8,80 @@ Responsibilities:
 - Create transactions.
 - Update existing transactions.
 - Enforce transaction business rules.
-- Coordinate repository operations.
+- Coordinate database operations.
 """
 
-
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.transaction import Transaction
-from app.schemas.transaction import TransactionCreate
+from app.schemas.transaction import TransactionCreate, TransactionUpdate
 
 
-def create_transaction(db:Session, user_id: int,transaction_data: TransactionCreate) -> Transaction:
-    # We are building a service-layer function responsible for creating and saving a transaction in PostgreSQL.
-    """1. db — to communicate with PostgreSQL.
-    2. user_id — to know who owns the transaction.
-    3. transaction_data — to know what we need to save (amount, description and type)."""
+def create_transaction(
+    db: Session,
+    user_id: int,
+    transaction_data: TransactionCreate,
+) -> Transaction:
+    """Create and save a transaction for a specific user."""
+
     new_transaction = Transaction(
-    user_id=user_id,
-    amount=transaction_data.amount,
-    description=transaction_data.description,
-    type=transaction_data.type,
-)   
+        user_id=user_id,
+        amount=transaction_data.amount,
+        description=transaction_data.description,
+        type=transaction_data.type,
+    )
+
     db.add(new_transaction)
 
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise #The raise means stop the current function and send the original error to the caller.
+        raise
+
     db.refresh(new_transaction)
 
     return new_transaction
+
+
+def update_transaction(
+    db: Session,
+    transaction_id: int,
+    user_id: int,
+    update_data: TransactionUpdate,
+) -> Transaction | None:
     
+    """Update a transaction belonging to the authenticated user."""
 
+    # 1. Find the transaction owned by the authenticated user.
+    statement = select(Transaction).where(
+        Transaction.id == transaction_id,
+        Transaction.user_id == user_id,
+    )
 
+    transaction = db.scalar(statement)
 
+    # 2. Return None if the transaction doesn't exist or isn't owned.
+    if transaction is None:
+        return None
 
-def update_transaction(transaction_id: int, user_id: int, update_data: dict):
-    """
-    Update a transaction belonging to the authenticated user.
+    # 3. Extract only fields explicitly provided by the client.
+    update_fields = update_data.model_dump(exclude_unset=True)
 
-    Args:
-        transaction_id: ID of the transaction to update.
-        user_id: ID of the authenticated transaction owner.
-        update_data: Fields provided for the partial update.
+    # 4. Apply the supplied changes to the database object.
+    for field, value in update_fields.items():
+        setattr(transaction, field, value)
 
-    Returns:
-        The updated transaction.
-    """
+    # 5. Save the changes.
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise
+
+    # 6. Refresh and return the updated transaction.
+    db.refresh(transaction)
+
+    return transaction

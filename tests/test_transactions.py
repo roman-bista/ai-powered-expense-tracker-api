@@ -1,4 +1,3 @@
-
 """
 Transaction API Tests
 
@@ -154,3 +153,146 @@ def test_transaction_ownership(client):
 
     assert response_b.status_code == status.HTTP_200_OK
     assert response_b.json() == []
+
+
+def test_update_transaction_success(client, sample_user):
+    """Ensure a user can partially update their own transaction."""
+
+    # 1. Register and log in.
+    access_token, user_id = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create a transaction.
+    transaction_data = {
+        "amount": 500,
+        "description": "Lunch expense",
+        "type": "expense",
+    }
+
+    create_response = client.post(
+        "/api/v1/transactions/",
+        json=transaction_data,
+        headers=headers,
+    )
+
+    assert create_response.status_code == 201
+    transaction_id = create_response.json()["id"]
+
+    # 3. Update only the amount.
+    update_response = client.patch(
+        f"/api/v1/transactions/{transaction_id}",
+        json={"amount": 1500},
+        headers=headers,
+    )
+
+    # 4. Verify the response.
+    assert update_response.status_code == 200
+
+    updated_data = update_response.json()
+
+    assert updated_data["id"] == transaction_id
+    assert updated_data["user_id"] == user_id
+    assert updated_data["amount"] == "1500.00"
+    assert updated_data["description"] == "Lunch expense"
+    assert updated_data["type"] == "expense"
+
+
+def test_update_transaction_unauthorized(client):
+    """Ensure transaction updates require authentication."""
+
+    response = client.patch(
+        "/api/v1/transactions/1",
+        json={"amount": 1500},
+    )
+
+    assert response.status_code == 401
+
+
+def test_update_transaction_not_found(client, sample_user):
+    """Ensure users cannot update nonexistent transactions."""
+
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    response = client.patch(
+        "/api/v1/transactions/999",
+        json={"amount": 1500},
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Transaction not found"
+
+
+def test_update_transaction_other_user(client):
+    """Ensure users cannot update another user's transaction."""
+
+    user_a = {
+        "email": "usera@example.com",
+        "phone_number": "9800000001",
+        "password": "Roman@123",
+    }
+
+    user_b = {
+        "email": "userb@example.com",
+        "phone_number": "9800000002",
+        "password": "Roman@123",
+    }
+
+    # Register and log in both users.
+    token_a, _ = register_and_login(client, user_a)
+    token_b, _ = register_and_login(client, user_b)
+
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # User A creates a transaction.
+    create_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "User A lunch",
+            "type": "expense",
+        },
+        headers=headers_a,
+    )
+
+    assert create_response.status_code == 201
+    transaction_id = create_response.json()["id"]
+
+    # User B attempts to update User A's transaction.
+    update_response = client.patch(
+        f"/api/v1/transactions/{transaction_id}",
+        json={"amount": 1500},
+        headers=headers_b,
+    )
+
+    assert update_response.status_code == 404
+
+
+def test_update_transaction_invalid_data(client, sample_user):
+    """Ensure invalid transaction updates are rejected."""
+
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    create_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "Lunch expense",
+            "type": "expense",
+        },
+        headers=headers,
+    )
+
+    assert create_response.status_code == 201
+    transaction_id = create_response.json()["id"]
+
+    update_response = client.patch(
+        f"/api/v1/transactions/{transaction_id}",
+        json={"amount": -100},
+        headers=headers,
+    )
+
+    assert update_response.status_code == 422
