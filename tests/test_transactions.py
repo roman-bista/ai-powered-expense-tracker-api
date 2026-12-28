@@ -1,4 +1,3 @@
-
 """
 Transaction API Tests
 
@@ -154,7 +153,6 @@ def test_transaction_ownership(client):
 
     assert response_b.status_code == status.HTTP_200_OK
     assert response_b.json() == []
-
 
 
 def test_update_transaction_success(client, sample_user):
