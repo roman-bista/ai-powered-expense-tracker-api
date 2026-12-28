@@ -75,3 +75,16 @@ class TransactionUpdate(BaseModel):
                     raise ValueError(f"{field} cannot be null.")
 
         return data
+
+
+    
+class TransactionResponse(BaseModel):
+    """Schema for returning transaction information."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    amount: Decimal
+    description: str
+    type: Literal["income", "expense"]
