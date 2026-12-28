@@ -6,6 +6,7 @@ Provides reusable dependencies for authentication
 and database access across API endpoints.
 """
 
+import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -28,7 +29,14 @@ def get_current_user(
     token = credentials.credentials
 
     # Decode and verify the JWT.
-    payload = decode_access_token(token)
+    try:
+        payload = decode_access_token(token)
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     # Extract the user ID from the JWT subject claim.
     user_id = payload.get("sub")
