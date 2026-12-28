@@ -1,4 +1,3 @@
-
 """
 Transaction Service
 
@@ -7,6 +6,7 @@ Handles transaction-related business logic.
 Responsibilities:
 - Create transactions.
 - Update existing transactions.
+- Delete transactions.
 - Enforce transaction business rules.
 - Coordinate database operations.
 """
@@ -26,6 +26,8 @@ def create_transaction(
 ) -> Transaction:
     """Create and save a transaction for a specific user."""
 
+    # 1. Create a new Transaction model instance.
+    # Assign the authenticated user's ID to establish ownership.
     new_transaction = Transaction(
         user_id=user_id,
         amount=transaction_data.amount,
@@ -33,14 +35,19 @@ def create_transaction(
         type=transaction_data.type,
     )
 
+    # 2. Add the new transaction to the current database session.
+    # This stages the object for insertion; it is not saved permanently yet.
     db.add(new_transaction)
 
+    # 3. Commit the transaction to save it in the database.
     try:
         db.commit()
     except IntegrityError:
+        # Roll back the database session if a constraint is violated.
         db.rollback()
         raise
 
+    # 4. Refresh the object to load database-generated values, such as its ID.
     db.refresh(new_transaction)
 
     return new_transaction
@@ -52,36 +59,74 @@ def update_transaction(
     user_id: int,
     update_data: TransactionUpdate,
 ) -> Transaction | None:
-    
     """Update a transaction belonging to the authenticated user."""
 
-    # 1. Find the transaction owned by the authenticated user.
+    # 1. Find the transaction using both its ID and owner's ID.
+    # This prevents users from updating another user's transaction.
     statement = select(Transaction).where(
         Transaction.id == transaction_id,
         Transaction.user_id == user_id,
     )
 
+    # 2. Execute the query and retrieve the matching Transaction object.
     transaction = db.scalar(statement)
 
-    # 2. Return None if the transaction doesn't exist or isn't owned.
+    # 3. Return None if the transaction doesn't exist or isn't owned.
     if transaction is None:
         return None
 
-    # 3. Extract only fields explicitly provided by the client.
+    # 4. Extract only the fields explicitly provided by the client.
+    # exclude_unset=True prevents unspecified fields from being overwritten.
     update_fields = update_data.model_dump(exclude_unset=True)
 
-    # 4. Apply the supplied changes to the database object.
+    # 5. Apply the supplied changes to the Transaction object.
+    # setattr() dynamically updates the selected model attributes.
     for field, value in update_fields.items():
         setattr(transaction, field, value)
 
-    # 5. Save the changes.
+    # 6. Commit the changes to the database.
     try:
         db.commit()
     except IntegrityError:
+        # Roll back if a database constraint is violated.
         db.rollback()
         raise
 
-    # 6. Refresh and return the updated transaction.
+    # 7. Refresh the object to retrieve its latest database state.
     db.refresh(transaction)
 
     return transaction
+
+
+def delete_transaction(
+    db: Session,
+    transaction_id: int,
+    user_id: int,
+) -> bool:
+    """Delete a transaction belonging to the authenticated user."""
+
+    # 1. Find the transaction using both its ID and owner's ID.
+    # This prevents users from deleting another user's transaction.
+    statement = select(Transaction).where(
+        Transaction.id == transaction_id,
+        Transaction.user_id == user_id,
+    )
+
+    # 2. Execute the query and retrieve the matching Transaction object.
+    transaction = db.scalar(statement)
+
+    # 3. Return False if the transaction doesn't exist or isn't owned.
+    if transaction is None:
+        return False
+
+    # 4. Delete the transaction and commit the database change.
+    try:
+        db.delete(transaction)
+        db.commit()
+    except IntegrityError:
+        # Roll back if the deletion violates a database constraint.
+        db.rollback()
+        raise
+
+    # 5. Return True to indicate successful deletion.
+    return True

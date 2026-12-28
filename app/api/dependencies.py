@@ -1,4 +1,3 @@
-
 """
 API Dependencies
 
@@ -20,7 +19,7 @@ security = HTTPBearer()
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security), # noqa: B008
+    credentials: HTTPAuthorizationCredentials = Depends(security),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> User:
     """Validate the JWT and return the authenticated user."""
@@ -70,6 +69,7 @@ def get_current_user(
         )
 
     return user
+
 
 """1. Extract token: Gets the JWT from the HTTP Authorization header using HTTPBearer.
 2. Decode token: Verifies the JWT signature and expiration.
