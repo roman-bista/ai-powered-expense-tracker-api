@@ -77,7 +77,6 @@ class TransactionUpdate(BaseModel):
         return data
 
 
-    
 class TransactionResponse(BaseModel):
     """Schema for returning transaction information."""
 

@@ -1,4 +1,3 @@
-
 """
 Authentication Dependency Tests
 
@@ -19,7 +18,9 @@ from app.core.token import create_access_token
 from app.models.user import User
 
 
-def test_get_current_user_returns_user(test_db):      #testdb is a pytest fixture/Pytest automatically provides the SQLite database session.
+def test_get_current_user_returns_user(
+    test_db,
+):  # testdb is a pytest fixture/Pytest automatically provides the SQLite database session.
     """Test that a valid JWT returns the existing user."""
 
     user = User(

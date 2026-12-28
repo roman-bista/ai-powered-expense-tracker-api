@@ -296,3 +296,121 @@ def test_update_transaction_invalid_data(client, sample_user):
     )
 
     assert update_response.status_code == 422
+
+
+def test_delete_transaction_success(client, sample_user):
+    """Ensure a user can delete their own transaction."""
+
+    # 1. Register and log in.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create a transaction.
+    create_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "Lunch expense",
+            "type": "expense",
+        },
+        headers=headers,
+    )
+
+    assert create_response.status_code == 201
+    transaction_id = create_response.json()["id"]
+
+    # 3. Delete the transaction.
+    delete_response = client.delete(
+        f"/api/v1/transactions/{transaction_id}",
+        headers=headers,
+    )
+
+    # 4. Verify successful deletion.
+    assert delete_response.status_code == 204
+    assert delete_response.content == b""
+
+    # 5. Verify the transaction no longer exists.
+    get_response = client.get(
+        "/api/v1/transactions/",
+        headers=headers,
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json() == []
+
+
+def test_delete_transaction_unauthorized(client):
+    """Ensure deleting a transaction requires authentication."""
+
+    response = client.delete("/api/v1/transactions/1")
+
+    assert response.status_code == 401
+
+
+def test_delete_transaction_not_found(client, sample_user):
+    """Ensure deleting a nonexistent transaction returns 404."""
+
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    response = client.delete(
+        "/api/v1/transactions/999",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Transaction not found"
+
+
+def test_delete_transaction_other_user(client):
+    """Ensure a user cannot delete another user's transaction."""
+
+    user_a = {
+        "email": "usera@example.com",
+        "phone_number": "9800000001",
+        "password": "Roman@123",
+    }
+
+    user_b = {
+        "email": "userb@example.com",
+        "phone_number": "9800000002",
+        "password": "Roman@123",
+    }
+
+    # 1. Register both users.
+    token_a, _ = register_and_login(client, user_a)
+    token_b, _ = register_and_login(client, user_b)
+
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # 2. User A creates a transaction.
+    create_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "User A lunch",
+            "type": "expense",
+        },
+        headers=headers_a,
+    )
+
+    assert create_response.status_code == 201
+    transaction_id = create_response.json()["id"]
+
+    # 3. User B attempts to delete User A's transaction.
+    delete_response = client.delete(
+        f"/api/v1/transactions/{transaction_id}",
+        headers=headers_b,
+    )
+
+    assert delete_response.status_code == 404
+
+    # 4. Verify User A's transaction still exists.
+    get_response = client.get(
+        "/api/v1/transactions/",
+        headers=headers_a,
+    )
+
+    assert get_response.status_code == 200
+    assert len(get_response.json()) == 1
