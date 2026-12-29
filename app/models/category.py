@@ -1,16 +1,9 @@
 """
-Category Model
-
-Defines the SQLAlchemy Category database model.
-
+Category database model.
 Responsibilities:
 - Store income and expense categories.
-- Associate each category with its owner.
-- Prevent duplicate categories for the same user and type.
-Enum: Restricts a column to predefined values.
-UniqueConstraint: Prevents duplicate combinations of values.
-ForeignKey("users.id") means the value must reference an existing user's id.
-nullable=False means every category must have an owner.
+- Associate each category with its owner (User).
+- Prevent duplicate category names for the same user and type.
 """
 
 from typing import TYPE_CHECKING
@@ -26,12 +19,13 @@ if TYPE_CHECKING:
 
 
 class Category(Base):
-    """Represents a user's income or expense category."""
+    """Represent a user's income or expense category."""
 
     __tablename__ = "categories"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
 
+    # Each category must belong to an existing user.
     user_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("users.id"),
@@ -43,11 +37,13 @@ class Category(Base):
         nullable=False,
     )
 
+    # Restrict category type to income or expense at the database level.
     type: Mapped[str] = mapped_column(
         Enum("income", "expense", name="category_type"),
         nullable=False,
     )
 
+    # A user cannot create duplicate categories with the same name and type.
     __table_args__ = (
         UniqueConstraint(
             "user_id",
@@ -57,10 +53,10 @@ class Category(Base):
         ),
     )
 
-    # Connect this category to its owner.This creates an ORM relationship between Category and User.
+    # Many categories can belong to one user.
     user: Mapped["User"] = relationship(back_populates="categories")
 
-    # One category can be used by multiple transactions.
+    # One category can be associated with multiple transactions.
     transactions: Mapped[list["Transaction"]] = relationship(
         back_populates="category",
     )
