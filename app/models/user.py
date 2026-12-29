@@ -13,6 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.category import Category
     from app.models.transaction import Transaction
 
 
@@ -27,3 +28,5 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
 
     transactions: Mapped[list["Transaction"]] = relationship(back_populates="user")
+
+    categories: Mapped[list["Category"]] = relationship(back_populates="user")
