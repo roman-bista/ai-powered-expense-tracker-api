@@ -45,3 +45,5 @@ class CategoryUpdate(BaseModel):
                     raise ValueError(f"{field} cannot be null.")
 
         return data
+
+
