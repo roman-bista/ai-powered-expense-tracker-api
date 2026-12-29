@@ -157,3 +157,92 @@ def test_different_users_can_create_same_category(client):
     assert response_a.json()["user_id"] == user_id_a
     assert response_b.json()["user_id"] == user_id_b
     assert response_a.json()["id"] != response_b.json()["id"]
+
+
+
+def test_get_categories_success(client, sample_user):
+    """Test retrieving categories belonging to the authenticated user."""
+
+    access_token, user_id = register_and_login(client, sample_user)
+
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    client.post(
+        "/api/v1/categories/",
+        json={"name": "Salary", "type": "income"},
+        headers=headers,
+    )
+
+    client.post(
+        "/api/v1/categories/",
+        json={"name": "Food", "type": "expense"},
+        headers=headers,
+    )
+
+    response = client.get(
+        "/api/v1/categories/",
+        headers=headers,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    categories = response.json()
+
+    assert len(categories) == 2
+    assert categories[0]["user_id"] == user_id
+    assert categories[1]["user_id"] == user_id
+
+
+def test_get_categories_unauthorized(client):
+    """Test retrieving categories without authentication."""
+
+    response = client.get("/api/v1/categories/")
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_get_categories_empty(client, sample_user):
+    """Test retrieving categories when the user has none."""
+
+    access_token, _ = register_and_login(client, sample_user)
+
+    response = client.get(
+        "/api/v1/categories/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+
+def test_get_categories_user_isolation(client):
+    """Test that users cannot retrieve each other's categories."""
+
+    user_a = {
+        "email": "usera@example.com",
+        "phone_number": "9800000001",
+        "password": "Roman@123",
+    }
+
+    user_b = {
+        "email": "userb@example.com",
+        "phone_number": "9800000002",
+        "password": "Roman@123",
+    }
+
+    token_a, _ = register_and_login(client, user_a)
+    token_b, _ = register_and_login(client, user_b)
+
+    client.post(
+        "/api/v1/categories/",
+        json={"name": "Salary", "type": "income"},
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+
+    response = client.get(
+        "/api/v1/categories/",
+        headers={"Authorization": f"Bearer {token_b}"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
