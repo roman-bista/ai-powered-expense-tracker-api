@@ -6,9 +6,11 @@ Handles authenticated category operations.
 Responsibilities:
 - Create categories for authenticated users.
 - Ensure categories belong to their respective owners.
+- Convert database integrity errors into HTTP responses.
 """
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -32,10 +34,16 @@ def create_category_endpoint(
 ) -> CategoryResponse:
     """Create a category for the authenticated user."""
 
-    new_category = create_category(
-        db=db,
-        user_id=current_user.id,
-        category_data=category_data,
-    )
+    try:
+        new_category = create_category(
+            db=db,
+            user_id=current_user.id,
+            category_data=category_data,
+        )
+    except IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Category already exists.",
+        ) from exc
 
     return new_category
