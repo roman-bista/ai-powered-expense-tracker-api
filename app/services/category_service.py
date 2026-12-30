@@ -88,3 +88,35 @@ def update_category(
     db.refresh(category)
 
     return category
+
+
+def delete_category(
+    db: Session,
+    category_id: int,
+    user_id: int,
+) -> bool:
+    """Delete a category belonging to the authenticated user."""
+
+    # 1. Find the category and verify ownership.
+    statement = select(Category).where(
+        Category.id == category_id,
+        Category.user_id == user_id,
+    )
+
+    # 2. Retrieve the matching category.
+    category = db.scalar(statement)
+
+    # 3. Return False if the category doesn't exist or isn't owned.
+    if category is None:
+        return False
+
+    # 4. Delete the category and save the database changes.
+    try:
+        db.delete(category)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise
+
+    # 5. Confirm successful deletion.
+    return True

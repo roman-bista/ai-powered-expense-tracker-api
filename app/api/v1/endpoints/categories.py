@@ -11,8 +11,7 @@ Responsibilities:
 - Enforce category ownership.
 - Convert database integrity errors into HTTP responses.
 """
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -28,6 +27,7 @@ from app.schemas.category import (
 )
 from app.services.category_service import (
     create_category,
+    delete_category,
     update_category,
 )
 
@@ -121,3 +121,30 @@ def update_category_endpoint(
         )
 
     return updated_category 
+
+
+
+@router.delete(
+    "/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_category_endpoint(
+    category_id: int,
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: User = Depends(get_current_user),  # noqa: B008
+) -> Response:
+    """Delete a category belonging to the authenticated user."""
+
+    deleted = delete_category(
+        db=db,
+        category_id=category_id,
+        user_id=current_user.id,
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Category not found.",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
