@@ -130,3 +130,42 @@ def delete_transaction(
 
     # 5. Return True to indicate successful deletion.
     return True
+
+
+def get_transactions_service(
+    db: Session,
+    user_id: int,
+    transaction_type: str | None,
+    skip: int,
+    limit: int,
+) -> list[Transaction]:
+    """
+    Retrieve transactions belonging to a specific user
+    with optional type filtering and pagination.
+    """
+
+    # 1. Select transactions belonging to the authenticated user.
+    statement = select(Transaction).where(
+        Transaction.user_id == user_id
+    )
+
+    # 2. Apply type filtering only when provided.
+    if transaction_type is not None:
+        statement = statement.where(
+            Transaction.type == transaction_type
+        )
+
+    # 3. Sort newest transactions first and apply pagination.
+    statement = (
+        statement
+        .order_by(Transaction.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+
+    # 4. Execute the query and retrieve matching transactions.
+    transactions = db.scalars(statement).all()
+
+    return transactions
+
+

@@ -12,13 +12,11 @@ Responsibilities:
 - Ensure users can only access their own transactions.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.db.session import get_db
-from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.transaction import (
     TransactionCreate,
@@ -28,6 +26,7 @@ from app.schemas.transaction import (
 from app.services.transaction_service import (
     create_transaction,
     delete_transaction,
+    get_transactions_service,
     update_transaction,
 )
 
@@ -35,22 +34,23 @@ from app.services.transaction_service import (
 router = APIRouter(tags=["Transactions"])
 
 
-# GET: Retrieve all transactions belonging to the authenticated user.
 @router.get("/", response_model=list[TransactionResponse])
 def get_transactions(
+    transaction_type: str | None = Query(default=None, alias="type"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, ge=1, le=100),
     current_user: User = Depends(get_current_user),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> list[TransactionResponse]:
-    """Retrieve all transactions belonging to the authenticated user."""
+    """Retrieve filtered and paginated transactions for the authenticated user."""
 
-    # Filter transactions using the authenticated user's ID.
-    # This prevents users from accessing other users' transactions.
-    statement = select(Transaction).where(Transaction.user_id == current_user.id)
-
-    # Execute the query and retrieve all matching transactions.
-    transactions = db.scalars(statement).all()
-
-    return transactions
+    return get_transactions_service(
+        db=db,
+        user_id=current_user.id,
+        transaction_type=transaction_type,
+        skip=skip,
+        limit=limit,
+    )
 
 
 # POST: Create a new transaction for the authenticated user.
