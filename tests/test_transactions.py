@@ -414,3 +414,48 @@ def test_delete_transaction_other_user(client):
 
     assert get_response.status_code == 200
     assert len(get_response.json()) == 1
+
+
+def test_filter_transactions_by_income(client, sample_user):
+    """Ensure only income transactions are returned when filtering by income."""
+
+    # 1. Register and log in.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create an income transaction.
+    client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 5000,
+            "description": "Monthly salary",
+            "type": "income",
+        },
+        headers=headers,
+    )
+
+    # 3. Create an expense transaction.
+    client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "Lunch expense",
+            "type": "expense",
+        },
+        headers=headers,
+    )
+
+    # 4. Request only income transactions.
+    response = client.get(
+        "/api/v1/transactions/?type=income",
+        headers=headers,
+    )
+
+    # 5. Verify the response.
+    assert response.status_code == status.HTTP_200_OK
+
+    transactions = response.json()
+
+    assert len(transactions) == 1
+    assert transactions[0]["type"] == "income"
+    assert transactions[0]["description"] == "Monthly salary"
