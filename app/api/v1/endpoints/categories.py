@@ -42,8 +42,8 @@ router = APIRouter(tags=["Categories"])
 )
 def create_category_endpoint(
     category_data: CategoryCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> CategoryResponse:
     """Create a category for the authenticated user."""
 
@@ -69,8 +69,8 @@ def create_category_endpoint(
     status_code=status.HTTP_200_OK,
 )
 def get_categories_endpoint(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[CategoryResponse]:
     """Retrieve categories belonging to the authenticated user."""
 
@@ -95,8 +95,8 @@ def get_categories_endpoint(
 def update_category_endpoint(
     category_id: int,
     update_data: CategoryUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> CategoryResponse:
     """Update a category belonging to the authenticated user."""
 
@@ -120,4 +120,4 @@ def update_category_endpoint(
             detail="Category not found.",
         )
 
-    return updated_category
+    return updated_category 
