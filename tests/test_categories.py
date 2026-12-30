@@ -371,12 +371,11 @@ def test_update_category_duplicate_name(client):
     headers = {"Authorization": f"Bearer {token}"}
 
     # Create two categories with different names.
-    first = client.post(
+    client.post(
         "/api/v1/categories/",
         json={"name": "Food", "type": "expense"},
         headers=headers,
     )
-
     second = client.post(
         "/api/v1/categories/",
         json={"name": "Travel", "type": "expense"},
