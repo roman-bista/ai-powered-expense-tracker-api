@@ -459,3 +459,61 @@ def test_filter_transactions_by_income(client, sample_user):
     assert len(transactions) == 1
     assert transactions[0]["type"] == "income"
     assert transactions[0]["description"] == "Monthly salary"
+
+def test_filter_transactions_by_expense(client, sample_user):
+    """Ensure only expense transactions are returned when filtering."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+
+    # 2. Prepare authentication headers for protected endpoints.
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 3. Create an income transaction to verify it is excluded.
+    income_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 5000,
+            "description": "Monthly salary",
+            "type": "income",
+        },
+        headers=headers,
+    )
+
+    # 4. Confirm the income transaction was created successfully.
+    assert income_response.status_code == status.HTTP_201_CREATED
+
+    # 5. Create an expense transaction to verify it is included.
+    expense_response = client.post(
+        "/api/v1/transactions/",
+        json={
+            "amount": 500,
+            "description": "Lunch expense",
+            "type": "expense",
+        },
+        headers=headers,
+    )
+
+    # 6. Confirm the expense transaction was created successfully.
+    assert expense_response.status_code == status.HTTP_201_CREATED
+
+    # 7. Request transactions filtered by expense type.
+    response = client.get(
+        "/api/v1/transactions/?type=expense",
+        headers=headers,
+    )
+
+    # 8. Verify the API request was successful.
+    assert response.status_code == status.HTTP_200_OK
+
+    # 9. Convert the JSON response into Python data.
+    transactions = response.json()
+
+    # 10. Verify only one matching transaction was returned.
+    assert len(transactions) == 1
+
+    # 11. Verify the returned transaction is an expense.
+    assert transactions[0]["type"] == "expense"
+
+    # 12. Verify the correct transaction was returned.
+    assert transactions[0]["description"] == "Lunch expense"
