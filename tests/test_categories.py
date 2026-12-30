@@ -246,3 +246,150 @@ def test_get_categories_user_isolation(client):
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == []
+
+
+
+
+def test_update_category_success(client):
+    """Authenticated user can update their own category."""
+
+    user_data = {
+        "email": "update@example.com",
+        "phone_number": "9800000010",
+        "password": "password123",
+    }
+
+    token, _ = register_and_login(client, user_data)
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create a category.
+    create_response = client.post(
+        "/api/v1/categories/",
+        json={"name": "Food", "type": "expense"},
+        headers=headers,
+    )
+
+    category_id = create_response.json()["id"]
+
+    # Update the category.
+    response = client.patch(
+        f"/api/v1/categories/{category_id}",
+        json={"name": "Groceries"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Groceries"
+    assert response.json()["type"] == "expense"
+
+
+def test_update_category_unauthorized(client):
+    """Unauthenticated user cannot update a category."""
+
+    response = client.patch(
+        "/api/v1/categories/1",
+        json={"name": "Groceries"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_update_category_not_found(client):
+    """User cannot update a category that does not exist."""
+
+    user_data = {
+        "email": "notfound@example.com",
+        "phone_number": "9800000011",
+        "password": "password123",
+    }
+
+    token, _ = register_and_login(client, user_data)
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.patch(
+        "/api/v1/categories/9999",
+        json={"name": "Groceries"},
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_update_category_other_user(client):
+    """User cannot update another user's category."""
+
+    user_a = {
+        "email": "usera@example.com",
+        "phone_number": "9800000012",
+        "password": "password123",
+    }
+
+    user_b = {
+        "email": "userb@example.com",
+        "phone_number": "9800000013",
+        "password": "password123",
+    }
+
+    token_a, _ = register_and_login(client, user_a)
+    token_b, _ = register_and_login(client, user_b)
+
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # User A creates a category.
+    create_response = client.post(
+        "/api/v1/categories/",
+        json={"name": "Food", "type": "expense"},
+        headers=headers_a,
+    )
+
+    category_id = create_response.json()["id"]
+
+    # User B tries to update User A's category.
+    response = client.patch(
+        f"/api/v1/categories/{category_id}",
+        json={"name": "Travel"},
+        headers=headers_b,
+    )
+
+    assert response.status_code == 404
+
+
+def test_update_category_duplicate_name(client):
+    """User cannot rename a category to an existing same-type category."""
+
+    user_data = {
+        "email": "duplicate@example.com",
+        "phone_number": "9800000014",
+        "password": "password123",
+    }
+
+    token, _ = register_and_login(client, user_data)
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create two categories with different names.
+    first = client.post(
+        "/api/v1/categories/",
+        json={"name": "Food", "type": "expense"},
+        headers=headers,
+    )
+
+    second = client.post(
+        "/api/v1/categories/",
+        json={"name": "Travel", "type": "expense"},
+        headers=headers,
+    )
+
+    category_id = second.json()["id"]
+
+    # Rename Travel to Food.
+    response = client.patch(
+        f"/api/v1/categories/{category_id}",
+        json={"name": "Food"},
+        headers=headers,
+    )
+
+    assert response.status_code == 409
