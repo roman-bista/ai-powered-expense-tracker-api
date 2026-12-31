@@ -517,3 +517,75 @@ def test_filter_transactions_by_expense(client, sample_user):
 
     # 12. Verify the correct transaction was returned.
     assert transactions[0]["description"] == "Lunch expense"
+
+def test_transaction_pagination(client, sample_user):
+    """Ensure transaction pagination works correctly."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create 10 transactions using a loop.
+    for i in range(10):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        # 3. Verify each transaction was created successfully.
+        assert create_response.status_code == 201
+
+    # 4. Request 3 transactions after skipping the first 5.
+    response = client.get(
+        "/api/v1/transactions/?skip=5&limit=3",
+        headers=headers,
+    )
+
+    # 5. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 6. Verify exactly 3 transactions were returned.
+    assert len(transactions) == 3
+
+def test_transaction_default_pagination(client, sample_user):
+    """Ensure default pagination returns a maximum of 10 transactions."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create 12 transactions using a loop.
+    for i in range(12):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        # 3. Verify each transaction was created successfully.
+        assert create_response.status_code == 201
+
+    # 4. Request transactions without pagination parameters.
+    response = client.get(
+        "/api/v1/transactions/",
+        headers=headers,
+    )
+
+    # 5. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 6. Verify the default limit returns 10 transactions.
+    assert len(transactions) == 10
