@@ -11,6 +11,7 @@ Responsibilities:
 - Reject unexpected fields and explicit null values in updates.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -87,3 +88,4 @@ class TransactionResponse(BaseModel):
     amount: Decimal
     description: str
     type: Literal["income", "expense"]
+    created_at: datetime
