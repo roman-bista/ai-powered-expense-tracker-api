@@ -589,3 +589,184 @@ def test_transaction_default_pagination(client, sample_user):
 
     # 6. Verify the default limit returns 10 transactions.
     assert len(transactions) == 10
+
+
+def test_transaction_custom_limit(client, sample_user):
+    """Ensure custom pagination limit works correctly."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create 8 transactions.
+    for i in range(8):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+    # 3. Request a maximum of 5 transactions.
+    response = client.get(
+        "/api/v1/transactions/?limit=5",
+        headers=headers,
+    )
+
+    # 4. Verify the response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 5. Confirm exactly 5 transactions are returned.
+    assert len(transactions) == 5
+
+def test_transaction_invalid_limit(client, sample_user):
+    """Ensure API rejects a limit below the minimum allowed value."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Request transactions with an invalid limit of zero.
+    response = client.get(
+        "/api/v1/transactions/?limit=0",
+        headers=headers,
+    )
+
+    # 3. Verify FastAPI rejects the invalid query parameter.
+    assert response.status_code == 422
+
+def test_transaction_limit_exceeds_maximum(client, sample_user):
+    """Ensure API rejects a limit below the minimum allowed value."""
+    
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Request transactions with an invalid limit of zero.
+    response = client.get(
+        "/api/v1/transactions/?limit=101",
+        headers=headers,
+    )
+
+    # 3. Verify FastAPI rejects the invalid query parameter.
+    assert response.status_code == 422
+
+
+def test_transaction_pagination_user_isolation(client):
+    """Ensure pagination never returns another user's transactions."""
+
+    # 1. Define two different users.
+    user_a = {
+        "email": "pagination_a@example.com",
+        "phone_number": "9800000011",
+        "password": "Roman@123",
+    }
+
+    user_b = {
+        "email": "pagination_b@example.com",
+        "phone_number": "9800000012",
+        "password": "Roman@123",
+    }
+
+    # 2. Register and authenticate both users.
+    token_a, user_id_a = register_and_login(client, user_a)
+    token_b, _ = register_and_login(client, user_b)
+
+    # 3. Prepare authentication headers.
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # 4. Create 5 transactions for User A.
+    for i in range(5):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"User A Expense {i}",
+                "type": "expense",
+            },
+            headers=headers_a,
+        )
+
+        # Verify User A's transaction was created.
+        assert create_response.status_code == 201
+
+    # 5. Create 3 transactions for User B.
+    for i in range(3):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 300,
+                "description": f"User B Expense {i}",
+                "type": "expense",
+            },
+            headers=headers_b,
+        )
+
+        # Verify User B's transaction was created.
+        assert create_response.status_code == 201
+
+    # 6. User A requests up to 10 transactions.
+    response = client.get(
+        "/api/v1/transactions/?limit=10",
+        headers=headers_a,
+    )
+
+    # 7. Verify the API request succeeded.
+    assert response.status_code == 200
+
+    # 8. Convert the JSON response into Python data.
+    transactions = response.json()
+
+    # 9. Verify User A receives only their 5 transactions.
+    assert len(transactions) == 5
+
+    # 10. Verify every returned transaction belongs to User A.
+    assert all(
+        transaction["user_id"] == user_id_a for transaction in transactions
+    )
+
+    # 11. Verify no User B transaction appears in the response.
+    assert all(
+        transaction["description"].startswith("User A")
+        for transaction in transactions
+    )
+
+def test_transaction_pagination_skip_exceeds_total(client,sample_user):
+    """Ensure pagination returns an empty list when skip exceeds available transactions."""
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create 5 transactions.
+    for i in range(5):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+    # 3. Request a maximum of 5 transactions.
+    response = client.get(
+        "/api/v1/transactions/?skip=10&limit=5",
+        headers=headers,
+    )
+
+    # 4. Verify the response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+    assert transactions == []
