@@ -4,9 +4,11 @@ Transaction API Tests
 Tests transaction creation, authentication, input validation,
 and user-level transaction ownership.
 """
+from datetime import datetime
 
 from fastapi import status
 
+from app.models.transaction import Transaction
 
 def register_and_login(client, user_data: dict) -> tuple[str, int]:
     """Register a user and return their JWT access token and ID."""
@@ -59,7 +61,6 @@ def test_create_transaction_success(client, sample_user):
     assert response_data["description"] == "Lunch expense"
     assert response_data["type"] == "expense"
     assert response_data["user_id"] == user_id
-    from datetime import datetime
 
     assert "created_at" in response_data
     assert datetime.fromisoformat(response_data["created_at"])
@@ -777,3 +778,225 @@ def test_transaction_pagination_skip_exceeds_total(client, sample_user):
 
     transactions = response.json()
     assert transactions == []
+
+def test_transaction_invalid_date_range(client, sample_user):
+    """Ensure API rejects a start date later than the end date."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Request transactions with an invalid date range.
+    response = client.get(
+        "/api/v1/transactions/?start_date=2027-01-20&end_date=2027-01-10",
+        headers=headers,
+    )
+
+    # 3. Verify the API rejects the invalid date range.
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "start_date must be earlier than or equal to end_date"
+    )
+
+
+
+def test_filter_transactions_by_start_date(client, sample_user, test_db):
+    """Ensure transactions before start_date are excluded."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create three transactions through the API.
+    transaction_ids = []
+
+    for i in range(3):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+        # Store each created transaction's database ID.
+        transaction_ids.append(create_response.json()["id"])
+
+    # 3. Assign predictable timestamps to the transactions.
+    dates = [
+        datetime(2027, 1, 5),
+        datetime(2027, 1, 15),
+        datetime(2027, 1, 25),
+    ]
+
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+        """Pairing two lists
+                transaction_ids     dates
+                1                   jan 5
+                2                   jan 15
+                3                   jan 25. 
+                yesori match gardinxa zip() le"""
+        assert transaction is not None
+
+        transaction.created_at = transaction_date
+
+    # 4. Save the timestamp changes.
+    test_db.commit()
+
+    # 5. Request transactions starting from January 15.
+    response = client.get(
+        "/api/v1/transactions/?start_date=2027-01-15",
+        headers=headers,
+    )
+
+    # 6. Verify the response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 7. Verify only January 15 and January 25 transactions are returned.
+    assert len(transactions) == 2
+
+    descriptions = [transaction["description"] for transaction in transactions]
+
+    assert "Expense 0" not in descriptions
+    assert "Expense 1" in descriptions
+    assert "Expense 2" in descriptions
+
+def test_filter_transactions_by_end_date(client, sample_user, test_db):
+    """Ensure transactions after end_date are excluded."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create three transactions through the API.
+    transaction_ids = []
+
+    for i in range(3):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+        # Store each created transaction's database ID.
+        transaction_ids.append(create_response.json()["id"])
+
+    # 3. Assign predictable timestamps to the transactions.
+    dates = [
+        datetime(2027, 1, 5),
+        datetime(2027, 1, 15),
+        datetime(2027, 1, 25),
+    ]
+
+    # Match each transaction ID with its corresponding date.
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+
+        assert transaction is not None
+
+        transaction.created_at = transaction_date
+
+    # 4. Save the timestamp changes.
+    test_db.commit()
+
+    # 5. Request transactions up to January 15.
+    response = client.get(
+        "/api/v1/transactions/?end_date=2027-01-15",
+        headers=headers,
+    )
+
+    # 6. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 7. Verify January 5 and January 15 are included.
+    assert len(transactions) == 2
+
+    descriptions = [transaction["description"] for transaction in transactions]
+
+    assert "Expense 0" in descriptions
+    assert "Expense 1" in descriptions
+    assert "Expense 2" not in descriptions
+
+def test_filter_transactions_by_date_range(client, sample_user, test_db):
+    """Ensure only transactions within the requested date range are returned."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create four transactions through the API.
+    transaction_ids = []
+
+    for i in range(4):
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": 500,
+                "description": f"Expense {i}",
+                "type": "expense",
+            },
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+        # Store each transaction's database ID.
+        transaction_ids.append(create_response.json()["id"])
+
+    # 3. Assign predictable creation timestamps.
+    dates = [
+        datetime(2027, 1, 5),   # Before start date
+        datetime(2027, 1, 15),  # On start date
+        datetime(2027, 1, 25),  # On end date
+        datetime(2027, 1, 30),  # After end date
+    ]
+
+    # 4. Match transaction IDs with their respective dates.
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+
+        assert transaction is not None
+
+        transaction.created_at = transaction_date
+
+    # 5. Save timestamp changes.
+    test_db.commit()
+
+    # 6. Request transactions between January 15 and January 25.
+    response = client.get(
+        "/api/v1/transactions/?start_date=2027-01-15&end_date=2027-01-25",
+        headers=headers,
+    )
+
+    # 7. Verify successful response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 8. Extract descriptions from returned transactions.
+    descriptions = [
+        transaction["description"] for transaction in transactions
+    ]
+
+    # 9. Verify only transactions within the date range are included.
+    assert len(transactions) == 2
+
+    assert "Expense 0" not in descriptions
+    assert "Expense 1" in descriptions
+    assert "Expense 2" in descriptions
+    assert "Expense 3" not in descriptions
