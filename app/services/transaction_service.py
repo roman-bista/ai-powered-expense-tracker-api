@@ -10,6 +10,7 @@ Responsibilities:
 - Enforce transaction business rules.
 - Coordinate database operations.
 """
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -131,31 +132,47 @@ def delete_transaction(
     # 5. Return True to indicate successful deletion.
     return True
 
-
 def get_transactions_service(
     db: Session,
     user_id: int,
+    start_date: datetime | None,
+    end_date: datetime | None,
     transaction_type: str | None,
     skip: int,
     limit: int,
 ) -> list[Transaction]:
     """
-    Retrieve transactions belonging to a specific user
-    with optional type filtering and pagination.
+    Retrieve a user's transactions with optional date filtering,
+    transaction-type filtering, and pagination.
     """
 
-    # 1. Select transactions belonging to the authenticated user.
+    # 1. Select only transactions belonging to the authenticated user.
     statement = select(Transaction).where(
         Transaction.user_id == user_id
     )
 
-    # 2. Apply type filtering only when provided.
+    # 2. Filter transactions by type when provided.
     if transaction_type is not None:
         statement = statement.where(
             Transaction.type == transaction_type
         )
 
-    # 3. Sort newest transactions first and apply pagination.
+    # 3. Include transactions created on or after the start date.
+    if start_date is not None:
+        statement = statement.where(
+            Transaction.created_at >= start_date
+        )
+
+    # 4. Include the entire end date using the next day's midnight
+    # as an exclusive upper boundary.
+    if end_date is not None:
+        end_date_exclusive = end_date + timedelta(days=1)
+
+        statement = statement.where(
+            Transaction.created_at < end_date_exclusive
+        )
+
+    # 5. Sort newest transactions first and apply pagination.
     statement = (
         statement
         .order_by(Transaction.id.desc())
@@ -163,9 +180,7 @@ def get_transactions_service(
         .limit(limit)
     )
 
-    # 4. Execute the query and retrieve matching transactions.
+    # 6. Execute the query and retrieve matching transactions.
     transactions = db.scalars(statement).all()
 
     return transactions
-
-

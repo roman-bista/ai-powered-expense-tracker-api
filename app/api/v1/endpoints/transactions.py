@@ -12,6 +12,8 @@ Responsibilities:
 - Ensure users can only access their own transactions.
 """
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -37,6 +39,8 @@ router = APIRouter(tags=["Transactions"])
 @router.get("/", response_model=list[TransactionResponse])
 def get_transactions(
     transaction_type: str | None = Query(default=None, alias="type"),
+    start_date: datetime | None = Query(default=None),  # noqa: B008
+    end_date: datetime | None = Query(default=None),  # noqa: B008
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
     current_user: User = Depends(get_current_user),  # noqa: B008
@@ -44,10 +48,17 @@ def get_transactions(
 ) -> list[TransactionResponse]:
     """Retrieve filtered and paginated transactions for the authenticated user."""
 
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be earlier than or equal to end_date",
+        )
     return get_transactions_service(
         db=db,
         user_id=current_user.id,
         transaction_type=transaction_type,
+        start_date=start_date,
+        end_date=end_date,
         skip=skip,
         limit=limit,
     )
