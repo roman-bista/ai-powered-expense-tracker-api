@@ -59,6 +59,10 @@ def test_create_transaction_success(client, sample_user):
     assert response_data["description"] == "Lunch expense"
     assert response_data["type"] == "expense"
     assert response_data["user_id"] == user_id
+    from datetime import datetime
+
+    assert "created_at" in response_data
+    assert datetime.fromisoformat(response_data["created_at"])
 
 
 def test_create_transaction_unauthorized(client):
@@ -460,6 +464,7 @@ def test_filter_transactions_by_income(client, sample_user):
     assert transactions[0]["type"] == "income"
     assert transactions[0]["description"] == "Monthly salary"
 
+
 def test_filter_transactions_by_expense(client, sample_user):
     """Ensure only expense transactions are returned when filtering."""
 
@@ -518,6 +523,7 @@ def test_filter_transactions_by_expense(client, sample_user):
     # 12. Verify the correct transaction was returned.
     assert transactions[0]["description"] == "Lunch expense"
 
+
 def test_transaction_pagination(client, sample_user):
     """Ensure transaction pagination works correctly."""
 
@@ -553,6 +559,7 @@ def test_transaction_pagination(client, sample_user):
 
     # 6. Verify exactly 3 transactions were returned.
     assert len(transactions) == 3
+
 
 def test_transaction_default_pagination(client, sample_user):
     """Ensure default pagination returns a maximum of 10 transactions."""
@@ -626,6 +633,7 @@ def test_transaction_custom_limit(client, sample_user):
     # 5. Confirm exactly 5 transactions are returned.
     assert len(transactions) == 5
 
+
 def test_transaction_invalid_limit(client, sample_user):
     """Ensure API rejects a limit below the minimum allowed value."""
 
@@ -642,9 +650,10 @@ def test_transaction_invalid_limit(client, sample_user):
     # 3. Verify FastAPI rejects the invalid query parameter.
     assert response.status_code == 422
 
+
 def test_transaction_limit_exceeds_maximum(client, sample_user):
     """Ensure API rejects a limit below the minimum allowed value."""
-    
+
     # 1. Register and authenticate the user.
     access_token, _ = register_and_login(client, sample_user)
     headers = {"Authorization": f"Bearer {access_token}"}
@@ -729,17 +738,15 @@ def test_transaction_pagination_user_isolation(client):
     assert len(transactions) == 5
 
     # 10. Verify every returned transaction belongs to User A.
-    assert all(
-        transaction["user_id"] == user_id_a for transaction in transactions
-    )
+    assert all(transaction["user_id"] == user_id_a for transaction in transactions)
 
     # 11. Verify no User B transaction appears in the response.
     assert all(
-        transaction["description"].startswith("User A")
-        for transaction in transactions
+        transaction["description"].startswith("User A") for transaction in transactions
     )
 
-def test_transaction_pagination_skip_exceeds_total(client,sample_user):
+
+def test_transaction_pagination_skip_exceeds_total(client, sample_user):
     """Ensure pagination returns an empty list when skip exceeds available transactions."""
     # 1. Register and authenticate the user.
     access_token, _ = register_and_login(client, sample_user)
