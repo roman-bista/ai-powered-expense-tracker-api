@@ -10,6 +10,7 @@ from fastapi import status
 
 from app.models.transaction import Transaction
 
+
 def register_and_login(client, user_data: dict) -> tuple[str, int]:
     """Register a user and return their JWT access token and ID."""
 
@@ -1000,3 +1001,147 @@ def test_filter_transactions_by_date_range(client, sample_user, test_db):
     assert "Expense 1" in descriptions
     assert "Expense 2" in descriptions
     assert "Expense 3" not in descriptions
+
+
+def test_end_date_includes_entire_day(client, sample_user, test_db):
+    """Ensure the end date includes transactions throughout that day."""
+
+        # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+
+    # 2. Create four transactions and store their IDs.
+    # 2. Create four transactions through the API.
+    transaction_ids = []
+    
+    for i in range(4):
+        create_response = client.post(
+                "/api/v1/transactions/",
+                json={
+                    "amount": 500,
+                    "description": f"Expense {i}",
+                    "type": "expense",
+                },
+                headers=headers,
+            )
+    
+        assert create_response.status_code == 201
+    
+            # Store each transaction's database ID.
+        transaction_ids.append(create_response.json()["id"])
+
+
+    # 3. Define four different timestamps.
+    dates = [
+    datetime(2027, 1, 25, 0, 0, 0),
+    datetime(2027, 1, 25, 12, 30, 0),
+    datetime(2027, 1, 25, 23, 59, 59),
+    datetime(2027, 1, 26, 0, 0, 0),
+]
+  # 4. Assign timestamps to the transactions using zip().
+    # 4. Match transaction IDs with their respective dates.
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+
+        assert transaction is not None
+
+        transaction.created_at = transaction_date
+
+    # 5. Commit the timestamp changes.
+    test_db.commit()
+
+    # 6. Request transactions with end_date=2027-01-25.
+    response = client.get(
+    "/api/v1/transactions/?end_date=2027-01-25",
+    headers=headers,
+)
+    assert response.status_code == 200
+
+    # 7. Assert that the first three transactions are returned
+    #    and the fourth transaction is excluded.
+    transactions = response.json()
+    descriptions = [
+        transaction["description"] for transaction in transactions
+    ]
+
+    # 9. Verify only transactions within the date range are included.
+    assert len(transactions) == 3
+
+    assert "Expense 0" in descriptions
+    assert "Expense 1" in descriptions
+    assert "Expense 2" in descriptions
+    assert "Expense 3" not in descriptions
+
+
+def test_filter_transactions_by_type_and_date_range(
+    client, sample_user, test_db
+):
+    """Ensure transaction type and date filters work together."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Create four transactions with different types.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 1000, "description": "Income 1", "type": "income"},
+        {"amount": 700, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+    transaction_ids = []
+
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+        transaction_ids.append(create_response.json()["id"])
+
+    # 3. Assign predictable creation timestamps.
+    dates = [
+        datetime(2027, 1, 20),  # Expense 1: inside range
+        datetime(2027, 1, 20),  # Income 1: inside range, wrong type
+        datetime(2027, 1, 30),  # Expense 2: outside range
+        datetime(2027, 1, 18),  # Expense 3: inside range
+    ]
+
+    # 4. Update transaction timestamps in the database.
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+
+        assert transaction is not None
+        transaction.created_at = transaction_date
+
+    # 5. Save timestamp changes.
+    test_db.commit()
+
+    # 6. Request only expense transactions within January 15–25.
+    response = client.get(
+        "/api/v1/transactions/"
+        "?type=expense&start_date=2027-01-15&end_date=2027-01-25",
+        headers=headers,
+    )
+
+    # 7. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    descriptions = [
+        transaction["description"] for transaction in transactions
+    ]
+
+    # 8. Verify only matching transactions are returned.
+    assert len(transactions) == 2
+
+    assert "Expense 1" in descriptions
+    assert "Expense 3" in descriptions
+
+    assert "Income 1" not in descriptions
+    assert "Expense 2" not in descriptions
