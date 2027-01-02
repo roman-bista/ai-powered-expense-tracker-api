@@ -43,6 +43,8 @@ def get_transactions(
         default=None,
         alias="type",
     ),
+    sort_by: Literal["amount", "created_at", "id"] = Query(default="id"),
+    order: Literal["asc", "desc"] = Query(default="desc"),
     start_date: datetime | None = Query(default=None),  # noqa: B008
     end_date: datetime | None = Query(default=None),  # noqa: B008
     skip: int = Query(default=0, ge=0),
@@ -65,6 +67,8 @@ def get_transactions(
         end_date=end_date,
         skip=skip,
         limit=limit,
+        sort_by=sort_by,
+        order=order,
     )
 
 

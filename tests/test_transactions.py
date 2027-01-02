@@ -5,6 +5,7 @@ Tests transaction creation, authentication, input validation,
 and user-level transaction ownership.
 """
 from datetime import datetime
+from decimal import Decimal
 
 from fastapi import status
 
@@ -1214,3 +1215,92 @@ def test_get_transactions_without_type_filter(client, sample_user):
     }
 
     assert transaction_types == {"income", "expense"}
+
+
+def test_sort_transactions_by_amount_ascending(client,sample_user):
+    
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Define transactions with different types.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 100, "description": "Income 1", "type": "income"},
+        {"amount": 900, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+    # 3. Create transactions through the API.
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+    # 4. Request transactions without providing the type parameter.
+    response = client.get(
+        "/api/v1/transactions/?sort_by=amount&order=asc",
+        headers=headers,
+    )
+
+    # 5. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+    amounts = [Decimal(transaction["amount"]) for transaction in transactions]
+
+    assert amounts == [
+    Decimal("100.00"),
+    Decimal("300.00"),
+    Decimal("500.00"),
+    Decimal("900.00"),
+    ]
+
+
+def test_sort_transactions_by_amount_descending(client,sample_user):
+    
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Define transactions with different types.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 100, "description": "Income 1", "type": "income"},
+        {"amount": 900, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+    # 3. Create transactions through the API.
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+    # 4. Request transactions without providing the type parameter.
+    response = client.get(
+        "/api/v1/transactions/?sort_by=amount&order=desc",
+        headers=headers,
+    )
+
+    # 5. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+    amounts = [Decimal(transaction["amount"]) for transaction in transactions]
+
+    assert amounts == [
+    Decimal("900.00"),
+    Decimal("500.00"),
+    Decimal("300.00"),
+    Decimal("100.00"),
+    ]
+

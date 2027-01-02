@@ -132,6 +132,7 @@ def delete_transaction(
     # 5. Return True to indicate successful deletion.
     return True
 
+
 def get_transactions_service(
     db: Session,
     user_id: int,
@@ -140,10 +141,12 @@ def get_transactions_service(
     transaction_type: str | None,
     skip: int,
     limit: int,
+    sort_by: str,
+    order: str,
 ) -> list[Transaction]:
     """
-    Retrieve a user's transactions with optional date filtering,
-    transaction-type filtering, and pagination.
+    Retrieve a user's transactions with optional filtering,
+    dynamic sorting, and pagination.
     """
 
     # 1. Select only transactions belonging to the authenticated user.
@@ -157,14 +160,13 @@ def get_transactions_service(
             Transaction.type == transaction_type
         )
 
-    # 3. Include transactions created on or after the start date.
+    # 3. Filter transactions from the start date.
     if start_date is not None:
         statement = statement.where(
             Transaction.created_at >= start_date
         )
 
-    # 4. Include the entire end date using the next day's midnight
-    # as an exclusive upper boundary.
+    # 4. Include the entire end date using an exclusive upper boundary.
     if end_date is not None:
         end_date_exclusive = end_date + timedelta(days=1)
 
@@ -172,15 +174,32 @@ def get_transactions_service(
             Transaction.created_at < end_date_exclusive
         )
 
-    # 5. Sort newest transactions first and apply pagination.
-    statement = (
-        statement
-        .order_by(Transaction.id.desc())
-        .offset(skip)
-        .limit(limit)
-    )
+    # 5. Map allowed sorting fields to SQLAlchemy model columns.
+    sort_columns = {
+        "amount": Transaction.amount,
+        "created_at": Transaction.created_at,
+        "id": Transaction.id,
+    }
 
-    # 6. Execute the query and retrieve matching transactions.
+    # 6. Select the requested sorting column.
+    sort_column = sort_columns[sort_by]
+
+    # 7. Apply ascending or descending sorting.
+    if order == "asc":
+        statement = statement.order_by(
+            sort_column.asc(),
+            Transaction.id.asc(),
+        )
+    else:
+        statement = statement.order_by(
+            sort_column.desc(),
+            Transaction.id.desc(),
+        )
+
+    # 8. Apply pagination after filtering and sorting.
+    statement = statement.offset(skip).limit(limit)
+
+    # 9. Execute the query and retrieve matching transactions.
     transactions = db.scalars(statement).all()
 
     return transactions
