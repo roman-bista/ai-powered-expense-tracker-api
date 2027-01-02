@@ -1304,3 +1304,137 @@ def test_sort_transactions_by_amount_descending(client,sample_user):
     Decimal("100.00"),
     ]
 
+def test_sort_transactions_by_created_at_ascending(
+    client, sample_user, test_db
+):
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Define transactions with different types.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 100, "description": "Income 1", "type": "income"},
+        {"amount": 900, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+
+    transaction_ids = []
+
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+        transaction_ids.append(create_response.json()["id"])
+
+    # 3. Assign predictable creation timestamps.
+    dates = [
+    datetime(2027, 1, 25),
+    datetime(2027, 1, 5),
+    datetime(2027, 1, 20),
+    datetime(2027, 1, 10),
+    ]
+
+    # 4. Update transaction timestamps in the database.
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+
+        assert transaction is not None
+        transaction.created_at = transaction_date
+
+    # 5. Save timestamp changes.
+    test_db.commit()
+
+    # 6. Request all transactions sorted by creation date ascending.
+    response = client.get(
+        "/api/v1/transactions/"
+        "?sort_by=created_at&order=asc",
+        headers=headers,
+    )
+
+    # 7. Verify the API response.
+    assert response.status_code == 200
+
+
+    transactions = response.json()
+    dated = [datetime.fromisoformat(transaction["created_at"]) for transaction in transactions]
+
+    assert dated == [
+    datetime(2027, 1, 5),
+    datetime(2027, 1, 10),
+    datetime(2027, 1, 20),
+    datetime(2027, 1, 25),
+    ]
+
+
+def test_sort_transactions_by_created_at_descending(
+    client, sample_user, test_db
+):
+    # Register and authenticate a user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # Create four transactions through the API.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 100, "description": "Income 1", "type": "income"},
+        {"amount": 900, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+    transaction_ids = []
+
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+        transaction_ids.append(create_response.json()["id"])
+
+    # Assign different creation dates to test sorting.
+    dates = [
+        datetime(2027, 1, 25),
+        datetime(2027, 1, 5),
+        datetime(2027, 1, 20),
+        datetime(2027, 1, 10),
+    ]
+
+    for transaction_id, transaction_date in zip(transaction_ids, dates):
+        transaction = test_db.get(Transaction, transaction_id)
+        assert transaction is not None
+        transaction.created_at = transaction_date
+
+    # Save the updated dates in the test database.
+    test_db.commit()
+
+    # Request all transactions sorted by creation date descending.
+    response = client.get(
+        "/api/v1/transactions/?sort_by=created_at&order=desc",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    transactions = response.json()
+    assert len(transactions) == 4
+
+    # Convert API ISO date strings into datetime objects.
+    dated = [
+        datetime.fromisoformat(transaction["created_at"])
+        for transaction in transactions
+    ]
+
+    # Verify newest-to-oldest ordering.
+    assert dated == [
+        datetime(2027, 1, 25),
+        datetime(2027, 1, 20),
+        datetime(2027, 1, 10),
+        datetime(2027, 1, 5),
+    ]
