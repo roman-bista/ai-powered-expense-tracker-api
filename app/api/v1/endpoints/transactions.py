@@ -13,6 +13,7 @@ Responsibilities:
 """
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -38,7 +39,10 @@ router = APIRouter(tags=["Transactions"])
 
 @router.get("/", response_model=list[TransactionResponse])
 def get_transactions(
-    transaction_type: str | None = Query(default=None, alias="type"),
+    transaction_type: Literal["income", "expense"] | None = Query(
+        default=None,
+        alias="type",
+    ),
     start_date: datetime | None = Query(default=None),  # noqa: B008
     end_date: datetime | None = Query(default=None),  # noqa: B008
     skip: int = Query(default=0, ge=0),
@@ -50,7 +54,7 @@ def get_transactions(
 
     if start_date is not None and end_date is not None and start_date > end_date:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="start_date must be earlier than or equal to end_date",
         )
     return get_transactions_service(
