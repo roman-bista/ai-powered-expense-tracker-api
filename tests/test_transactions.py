@@ -1167,3 +1167,50 @@ def test_filter_transactions_invalid_type(client, sample_user):
 
     assert "detail" in error_response
     assert error_response["detail"][0]["loc"] == ["query", "type"]
+
+
+def test_get_transactions_without_type_filter(client, sample_user):
+    """Ensure transactions of all types are returned when no type filter is provided."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Define transactions with different types.
+    transaction_data = [
+        {"amount": 500, "description": "Expense 1", "type": "expense"},
+        {"amount": 1000, "description": "Income 1", "type": "income"},
+        {"amount": 700, "description": "Expense 2", "type": "expense"},
+        {"amount": 300, "description": "Expense 3", "type": "expense"},
+    ]
+
+    # 3. Create transactions through the API.
+    for data in transaction_data:
+        create_response = client.post(
+            "/api/v1/transactions/",
+            json=data,
+            headers=headers,
+        )
+
+        assert create_response.status_code == 201
+
+    # 4. Request transactions without providing the type parameter.
+    response = client.get(
+        "/api/v1/transactions/",
+        headers=headers,
+    )
+
+    # 5. Verify the API response.
+    assert response.status_code == 200
+
+    transactions = response.json()
+
+    # 6. Verify all four transactions are returned.
+    assert len(transactions) == 4
+
+    # 7. Verify both income and expense types are present.
+    transaction_types = {
+        transaction["type"] for transaction in transactions
+    }
+
+    assert transaction_types == {"income", "expense"}
