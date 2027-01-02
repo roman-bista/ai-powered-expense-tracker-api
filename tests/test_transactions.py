@@ -1145,3 +1145,25 @@ def test_filter_transactions_by_type_and_date_range(
 
     assert "Income 1" not in descriptions
     assert "Expense 2" not in descriptions
+
+def test_filter_transactions_invalid_type(client, sample_user):
+    """Ensure invalid transaction types return HTTP 422."""
+
+    # 1. Register and authenticate the user.
+    access_token, _ = register_and_login(client, sample_user)
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    # 2. Request transactions using an invalid transaction type.
+    response = client.get(
+        "/api/v1/transactions/?type=banana",
+        headers=headers,
+    )
+
+    # 3. Verify FastAPI rejects the invalid query parameter.
+    assert response.status_code == 422
+
+    # 4. Verify the validation error identifies the type parameter.
+    error_response = response.json()
+
+    assert "detail" in error_response
+    assert error_response["detail"][0]["loc"] == ["query", "type"]
